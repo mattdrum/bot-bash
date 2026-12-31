@@ -31,7 +31,7 @@ for(const slot of [2,3]){
           if(b[cd]>prevB)stats[1].uses++;
           g.events.length=0;
         }
-        const points=mode===1?g.teams:g.bots.map(bot=>bot.score);
+        const points=mode===1?g.teams:g.track?g.standings().sort((a,b)=>a.i-b.i).map(b=>b.points):g.bots.map(bot=>bot.score);
         for(let i=0;i<2;i++){
           const diff=points[i]-points[1-i]||g.bots[i].stats.damageDealt-g.bots[1-i].stats.damageDealt;
           stats[i].points+=points[i];

@@ -1,6 +1,6 @@
 # Bot Bash
 
-[**Play Bot Bash in your browser**](https://mattdrum.github.io/bot-bash/) · [1v1](https://mattdrum.github.io/bot-bash/#1v1) · [Free-for-all](https://mattdrum.github.io/bot-bash/#free-for-all) · [Treasure Train](https://mattdrum.github.io/bot-bash/#treasure-train) · [Demolition Derby](https://mattdrum.github.io/bot-bash/#derby) · [Overpass](https://mattdrum.github.io/bot-bash/#overpass)
+[**Play Bot Bash in your browser**](https://mattdrum.github.io/bot-bash/) · [Circuit Rush](https://mattdrum.github.io/bot-bash/#race) · [1v1](https://mattdrum.github.io/bot-bash/#1v1) · [Free-for-all](https://mattdrum.github.io/bot-bash/#free-for-all) · [Treasure Train](https://mattdrum.github.io/bot-bash/#treasure-train) · [Demolition Derby](https://mattdrum.github.io/bot-bash/#derby) · [Overpass](https://mattdrum.github.io/bot-bash/#overpass)
 
 A shared-screen 3D party game for one to six people. Choose two to six robots for any event. Empty seats stay open until someone joins or you choose to add CPUs. Everything runs locally, including the 3D models, fonts and sound effects.
 
@@ -52,6 +52,8 @@ On recognized Switch Pro controllers with standard browser mapping, use the prin
 | Fill or clear CPUs | RT | C |
 | Switch Derby rules | LT | T |
 | Change Derby arena | Click the right stick (R3) | R |
+| Switch 3 or 5 laps in Circuit Rush | LT | T |
+| Reverse the course | Click the right stick (R3) | R |
 | Bot Ball teams or free-for-all with four or six bots | LT | T |
 | Choose row or part | D-pad or left stick | Arrow keys |
 | Fit golden bolt | X | X |
@@ -73,10 +75,21 @@ Point your bot at the target and tap an action. Each coloured bar under your rob
 - **Scrap Heist** lasts two minutes. Drive into gold cells to carry up to three at once. Bank them in the vault marked with your player number. Your bot slows with each cell. Big hits spill cargo and conveyor belts move robots and loose cells. A cell thrown directly into a vault scores for its owner.
 - **Treasure Train** lasts two minutes. Drive through loose gold wagons to hitch them to your robot. Cut through a rival’s train to take the wagon you hit and everything behind it. Bring your train back to the depot bearing your player number to score.
 - **Demolition Derby** gives every robot 100 HP in a closed arena. Use the rules below to play for knockouts or survival.
+- **Circuit Rush** sends two to six robots around Switchback. Cross the finish line first after three or five laps.
 
 Tied leaders share a draw. A rematch starts with fresh scores. All events have their own arena.
 
-The floor scales with the selected roster when you start a match. Four bots get 44% more floor area than a duel and six get about 85% more. Handling, weapon reach and bot dimensions stay the same in game metres. Player tags move aside when robots crowd together. A coloured line points to the right bot.
+The racing circuit uses the same wide view for every group. In the other events, four bots get 44% more floor area than a duel and six get about 85% more. Player tags move aside when robots crowd together. A coloured line points to the right bot.
+
+### Circuit Rush
+
+Open [Circuit Rush](https://mattdrum.github.io/bot-bash/#race) or **Circuit Rush.html**. Set the lap count with **LT / T** and the direction with **R3 / R**. The starting spots shuffle on each rematch.
+
+- Steer in the direction you want to travel. Start right on Classic and left on Reverse. Follow the white arrows. An amber arrow beside your robot shows how to turn back if you drive the wrong way.
+- Take the short line inside a bend or swing wide for the teal speed pads. Line up close behind another moving bot to draft. Pale blue streaks mean you’re getting a speed boost.
+- Dodge the tyre stacks and the sliding bumper. The striped orange patches slow you down. Jump jets clear all three, and every obstacle has a path around it.
+- Use tools to knock rivals off their line. The magnet gives you a short burst when it connects. Tools recharge more slowly in races so you have time to recover.
+- Your panel shows your lap and position. The centre board shows the leader. Once the first bot finishes, everyone else has up to eight seconds to race for the other places. After two minutes the race ends even if nobody has finished. Unfinished racers rank by distance around the course.
 
 Press **M** to mute or restore the sound. If you start with controllers alone and the browser blocks sound, click once inside the game. Hits, blocks, gadgets and falling parts pan towards the side of the screen where they happen.
 
@@ -118,6 +131,8 @@ Pause with Start or Esc to see everyone’s current stats. At the buzzer, every 
 | Big Haul | Bring home the longest train in a single run. |
 | Wrecking Crew | Deal the most damage in Demolition Derby. |
 | KO Champ | Get the most knockouts in Demolition Derby. |
+| Fastest Lap | Set the quickest complete lap in Circuit Rush. |
+| Turbo Hunter | Hit the most speed pads. |
 
 ### Workshop tips
 
@@ -142,6 +157,8 @@ If the count stays at zero, try desktop Chrome or Edge and check that the pads r
 ## Developer checks
 
 See [the tool and gadget review](PLAYTEST.md) for before and after results and the test method.
+
+Run `node tests/race.cjs` for racing physics and scoring. With Playwright installed, `node tests/browser.cjs --race` tests the racing workshop and results. Add `--live` to test the published game.
 
 No installation or development server is needed to play. Optional tests use Node.js. Run `node tests/rules.cjs`, `node tests/stats.cjs`, `node tests/derby.cjs`, `node tests/overpass.cjs` and `node tests/abilities.cjs` here to exercise the simulation. Run `node tests/browser.cjs` with Playwright installed and Chrome available to exercise the UI and simulated gamepads. Set the BROWSER environment variable to `msedge` for Edge.
 

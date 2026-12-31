@@ -100,6 +100,7 @@ class BashAudio {
         else{tone(166*pitch,61,.115,.16);rush(1750,400,.11,.2);}
         break;
       case 'wall':clang(295,.063);tone(107,53,.14,.14);break;
+      case 'rumble':for(const d of [0,.065,.13])motor(117,54,.075,.095,d);break;
       case 'block':
         if(e.kind===2){clang(272,.16);clang(430,.092,.044);break;}
         tone(826,1240,.27,.14);tone(1670,1480,.34,.076,.026);rush(3900,760,.14,.16);break;

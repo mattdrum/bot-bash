@@ -4,7 +4,7 @@ const assert=require('node:assert/strict');
 const {chromium}=require('playwright');
 const {pathToFileURL}=require('node:url');
 const path=require('node:path');
-const file=pathToFileURL(path.resolve(__dirname,'../index.html')).href;
+const file=process.argv.includes('--live')?'https://mattdrum.github.io/bot-bash/':pathToFileURL(path.resolve(__dirname,'../index.html')).href;
 (async()=>{
 const browser=await chromium.launch({channel:process.env.BROWSER||'chrome',headless:true,args:['--enable-unsafe-swiftshader','--disable-background-networking']});
 try{
@@ -12,7 +12,8 @@ try{
   page.setDefaultTimeout(12000);
   const errors=[];
   page.on('pageerror',e=>errors.push(e.stack));
-  page.on('request',r=>{if(!r.url().startsWith('file:'))errors.push('Unexpected request '+r.url());});
+  page.on('request',r=>{if(!r.url().startsWith(file.startsWith('file:')?'file:':file))errors.push('Unexpected request '+r.url());});
+  page.on('response',r=>{if(r.status()>=400)errors.push(r.status()+' '+r.url());});
   await page.addInitScript(()=>{
     window.controllers=Array.from({length:6},(_,index)=>({
       index,connected:true,mapping:'standard',axes:[0,0,0,0],
@@ -75,6 +76,9 @@ try{
     return tags.some((p,i)=>tags.some((q,j)=>i!==j&&Math.abs(p.x-q.x)<p.w+q.w&&Math.abs(p.y-q.y)<p.height+q.height));
   });
   assert.equal(overlap,false,'nearby health bars separate during a pileup');
+  if(process.argv.includes('--race')){
+    await racing();assert.deepEqual(errors,[]);return;
+  }
   if(process.argv.includes('--multi')){
     await multiplayer();
     assert.deepEqual(errors,[]);return;
@@ -89,8 +93,8 @@ try{
   if(process.argv.includes('--joins')){
     assert.deepEqual(errors,[]);return;
   }
-  assert.equal(await page.locator('.event').count(),5);
-  assert.equal(await page.locator('.event').last().locator('.title').textContent(),'Demolition Derby');
+  assert.equal(await page.locator('.event').count(),6);
+  assert.equal(await page.locator('.event').last().locator('.title').textContent(),'Circuit Rush');
   assert.deepEqual(await seats(),[null,null,null,null]);
   assert.equal(await page.locator('.bay').count(),4);
   assert.equal(await page.evaluate(()=>isSecureContext),true);
@@ -106,7 +110,7 @@ try{
   }
   await press('all',14);await press('all',12);await press('all',2);
   assert.deepEqual(await builds(),original);
-  await press(0,4);assert.equal(await page.evaluate(()=>Lobby.mode),4);
+  await press(0,4);assert.equal(await page.evaluate(()=>Lobby.mode),5);
   await press(0,5);assert.equal(await page.evaluate(()=>Lobby.mode),0);
   await press(2,1);assert.deepEqual(await seats(),[0,1,null,3]);
   await press(2,0);assert.deepEqual(await seats(),[0,1,2,3]);
@@ -203,7 +207,7 @@ try{
   assert.deepEqual(await builds(),original);
   await page.getByRole('button',{name:'1v1',exact:true}).click();
   assert.deepEqual(await builds(),duelKits);
-  await press(1,5); // Derby wraps to Bash Bowl
+  await press(1,5);await press(1,5); // Derby, Circuit Rush, Bash Bowl
   await press(0,9);
   for(let m=0;m<5;m++){
     await waitPlay();
@@ -303,8 +307,45 @@ try{
   await multiplayer();
   await derby();
   await overpass();
+  await racing();
   assert.deepEqual(errors,[]);
   console.log('Keyboard, mouse, local saves, mixed keyboard/pad seating, offline loading and layout passed.');
+  async function racing(){
+    await page.setViewportSize({width:1366,height:768});
+    await page.goto(new URL('Circuit%20Rush.html',file).href);
+    await page.waitForURL('**/index.html#race');
+    await page.waitForFunction(()=>typeof Lobby==='object'&&Lobby.mode===Bash.RACE);
+    await page.locator('[data-seats="6"]').click();
+    await press('all',0);
+    assert.deepEqual(await seats(),[0,1,2,3,4,5]);
+    await press(0,6);await press(0,11);
+    assert.match(await page.locator('#arenaName').innerText(),/Reverse/i);
+    await press(0,9);await waitPlay();
+    assert.deepEqual(await page.evaluate(()=>[Lobby.game.track.reverse,Lobby.game.track.laps]),[true,5]);
+    await page.evaluate(()=>controllers.forEach(p=>p.axes=[-1,0]));
+    await page.waitForFunction(()=>Lobby.game.bots.every(b=>b.vx< -1));
+    await press(0,0);await press(2,1);await press(3,2);
+    assert.equal(await page.evaluate(()=>Lobby.game.bots[0].boost>0&&Lobby.game.bots[2].toolCD>0&&Lobby.game.bots[3].gadgetCD>0),true);
+    await press(0,9);assert.equal(await dialog(),'Paused');
+    await page.getByRole('button',{name:'Workshop',exact:true}).click();
+    await page.evaluate(()=>controllers.forEach(p=>p.axes=[0,0]));
+    await page.keyboard.press('KeyR');await page.keyboard.press('KeyT');
+    await page.keyboard.press('Enter');await waitPlay();
+    assert.deepEqual(await page.evaluate(()=>[Lobby.game.track.reverse,Lobby.game.track.laps]),[false,3]);
+    await page.evaluate(()=>{
+      const g=Lobby.game;
+      while(!g.ended){g.step([]);g.events.length=0;}
+    });
+    await page.waitForSelector('.final');
+    assert.equal(await page.locator('.rank').count(),6);
+    assert.match(await page.locator('.awards').innerText(),/Fastest Lap/i);
+    assert.match(await page.locator('.rank .pts').first().textContent(),/1st/);
+    assert.doesNotMatch(await page.locator('.stats').innerText(),/undefined|Infinity|NaN/);
+    await press(0,0);
+    assert.equal(await page.evaluate(()=>Lobby.game.bots.every(b=>!b.finish&&!b.bestLap&&b.score===0)),true);
+    await press(0,9);await page.getByRole('button',{name:'Workshop',exact:true}).click();
+    console.log('Circuit Rush shortcut, reverse, 3/5 laps, six pads, tools, finish order, fastest lap and rematch passed.');
+  }
   async function joinChecks(){
     const empty=[null,null,null,null];
     assert.deepEqual(await seats(),empty);

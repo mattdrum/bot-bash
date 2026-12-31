@@ -521,9 +521,9 @@ class Display{
     this.cam=new T.OrthographicCamera(-17,17,10,-10,.1,140);
     this.cam.position.set(0,43,29);this.cam.lookAt(0,.16,0);
     lights(this.scene);
-    this.rinks=[rink(game.plan,0)];
+    this.rinks=[game.track?raceCircuit(game):rink(game.plan,0)];
     if(!game.mode)this.rinks.push(rink(game.plan,1));
-    for(const r of this.rinks)r.scale.set(game.field.scale,1,game.field.scale);
+    if(!game.track)for(const r of this.rinks)r.scale.set(game.field.scale,1,game.field.scale);
     this.scene.add(...this.rinks);
     this.overpass=game.bridge?makeBridge(game.bridge):null;
     if(this.overpass){
@@ -566,7 +566,7 @@ class Display{
     this.overlay.width=Math.round(w*pixel);this.overlay.height=Math.round(h*pixel);
     this.renderer.setSize(this.overlay.width,this.overlay.height,false);
     this.ctx.setTransform(pixel,0,0,pixel,0,0);
-    const half=Math.max(16.94,8.92*w/h)*this.game.field.scale,v=half*h/w;
+    const half=Math.max(this.game.track?20.28:16.94,8.92*w/h)*this.game.field.scale,v=half*h/w;
     this.px=w/(half*2);
     Object.assign(this.cam,{left:-half,right:half,top:v,bottom:-v});
     this.cam.updateProjectionMatrix();
@@ -639,7 +639,7 @@ class Display{
   // nearby position with a short coloured leader when bodies bunch together.
   tags(u){
     const p=this.px,derby=this.game.mode===DERBY;
-    const live=this.game.bots.filter(b=>!b.out).map(b=>{
+    const live=this.game.bots.filter(b=>!b.out||b.finish).map(b=>{
       const [cx,z]=this.pos(b.x,b.z,b.base+b.y+.58);
       return {b,cx,z};
     });
@@ -710,17 +710,31 @@ class Display{
     }
     ctx.restore();
   }
+  raceBoard(g){
+    const ctx=this.ctx,p=this.px,lead=g.track.leader;
+    const [x,y]=this.pos(0,.21,.56);
+    const finished=!!lead?.finish;
+    const lap=Math.min((lead?.score||0)+1,g.track.laps);
+    const color=lead?pilots[lead.i][1]:'#58f6d7';
+    ctx.save();ctx.translate(x,y);ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.fillStyle='#e2f3ff';ctx.font='italic 900 '+p*1.23+'px Barlow,Arial';
+    ctx.fillText(finished?'WINNER':lap===g.track.laps?'FINAL LAP':'LAP '+lap+' / '+g.track.laps,-2.3*p,0,6.26*p);
+    ctx.fillStyle=color;ctx.font='italic 900 '+p*1.36+'px Barlow,Arial';
+    ctx.fillText(lead?'P'+(lead.i+1):g.track.reverse?'←':'→',3.32*p,0);
+    ctx.fillStyle='#526983';ctx.fillRect(.97*p,-p*.74,.09*p,p*1.48);ctx.restore();
+  }
   render(dt){
     const g=this.game,t=g.time,ctx=this.ctx,p=this.px;
     if(this.overpass)this.overpass.userData.update(g,this.players,dt);
+    if(g.track)this.rinks[0].userData.update();
     for(const door of this.doors)door.userData.update(t);
     if(this.rinks.length===2)this.rinks.forEach((r,i)=>r.visible=i===gates(t));
     ctx.clearRect(0,0,this.w,this.h);
     for(const b of g.bots){
       const {bot,s,ring,shield,effects}=this.players[b.i];
-      bot.visible=s.visible=ring.visible=b.out<=0;
+      bot.visible=s.visible=ring.visible=b.out<=0||!!b.finish;
       shield.visible=b.shield>0&&!b.out;
-      if(b.out){effects.animate(this,dt);continue;}
+      if(b.out&&!b.finish){effects.animate(this,dt);continue;}
       effects.drive(b,dt,t,this);
       const hover=b.drive===2?.06+.05*Math.sin(t*5+b.i):0;
       const y=b.base+b.y;
@@ -753,10 +767,10 @@ class Display{
         }
         ctx.restore();
       }
-      if(b.dash>0){
+      if(b.dash>0||!b.finish&&(b.turbo>0||b.draft>.56)){
         const [x,z]=this.pos(b.x,b.z,y+.6);
         ctx.save();ctx.translate(x,z);ctx.rotate(Math.atan2(.83*b.dz,b.dx));
-        ctx.strokeStyle=pilots[b.i][1];ctx.lineWidth=.08*p;
+        ctx.strokeStyle=b.turbo?'#3bffe0':b.draft>.56?'#9eeaff':pilots[b.i][1];ctx.lineWidth=(b.turbo?.16:.08)*p;
         for(const k of [-.5,0,.5]){ctx.beginPath();ctx.moveTo(-p,k*p);ctx.lineTo(-(k?2.08:2.67)*p,k*p);ctx.stroke();}
         ctx.restore();
       }
@@ -787,6 +801,7 @@ class Display{
     if(g.mode===TRAIN)this.drawTrains(g);
     if(g.bridge)this.revealDrivers(g);
     this.renderer.render(this.scene,this.cam);
+    if(g.track)this.raceBoard(g);
     this.shake=Math.max(0,this.shake-dt);
     this.canvas.style.transform=this.shake?'translate('+((Math.random()-.5)*p*this.shake)+'px,'+((Math.random()-.5)*p*this.shake)+'px)':'';
     const fontSize=Math.max(13,Math.min(20,p*.48)),tags=this.tags(fontSize);
@@ -830,6 +845,13 @@ class Display{
       ctx.beginPath();ctx.roundRect(x-u*1.11,h-u*.66,u*2.22,u*1.29,u*.3);ctx.fill();ctx.stroke();
       ctx.fillStyle='#0b1528';ctx.textAlign='center';ctx.textBaseline='middle';ctx.font='italic 900 '+u+'px Barlow,Arial';
       ctx.fillText('P'+(b.i+1),x,h);
+      if(b.finish)continue;
+      if(b.wrong>.35){
+        const [xx,zz]=this.pos(b.x,b.z,b.y+.62);
+        ctx.save();ctx.translate(xx,zz);ctx.rotate(Math.atan2(.829*b.road.tz,b.road.tx));
+        ctx.lineWidth=Math.max(3,.24*p);ctx.strokeStyle='#ffca3e';
+        ctx.beginPath();ctx.moveTo(1.45*p,-.76*p);ctx.lineTo(2.24*p,0);ctx.lineTo(1.45*p,.76*p);ctx.stroke();ctx.restore();
+      }
       if(g.bridge&&(b.onBridge||Math.abs(b.x)<g.bridge.span&&Math.abs(b.z)<g.bridge.side)){
         const top=b.onBridge,dir=top?-1:1;
         ctx.beginPath();ctx.moveTo(x+1.19*u,h-dir*.22*u);

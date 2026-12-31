@@ -80,12 +80,12 @@ h2{font-size:clamp(18px,2.94vh,50px)}
 #arenaName:disabled{cursor:default}
 #arenaName:enabled{color:#ffdc68;font-weight:800;white-space:pre}
 #arenaName:enabled:hover{text-decoration:underline}
-.events{display:grid;grid-template-columns:1fr 1fr 1.02fr 1.13fr 1.31fr .96fr;align-items:stretch;gap:.64vw}
+.events{display:grid;grid-template-columns:1fr .95fr 1.04fr 1.16fr 1.36fr 1.05fr .94fr;align-items:stretch;gap:.48vw}
 .event,.action{flex:1;border-radius:.68em;display:flex;align-items:center;justify-content:center;gap:1em;background:#1a2942;min-height:clamp(54px,8.42vh,140px);border:2px solid #354765;position:relative}
 .event{justify-content:flex-start;padding-left:.66vw;text-align:left;gap:.48vw}
 .event svg{width:clamp(22px,min(2.73vw,4.5vh),80px);height:auto}
-.event .title{display:block;font-size:clamp(12px,min(1.33vw,2.42vh),50px);letter-spacing:-.025em}
-.event small{display:block;color:#b5c4db;margin-top:.27em;font-size:clamp(11px,1.75vh,24px)}
+.event .title{display:block;font-size:clamp(11px,min(1.15vw,2.37vh),50px);letter-spacing:-.025em}
+.event small{display:block;color:#b5c4db;margin-top:.27em;font-size:clamp(10px,min(.92vw,1.75vh),24px)}
 .event:hover{background:#263a5a}
 .event[aria-pressed=true]{border-color:var(--gold);background:linear-gradient(105deg,#514328,#282735);box-shadow:inset 0 0 0 2px #493918}
 .event[aria-pressed=true] .title{color:#ffdb62}
@@ -198,6 +198,12 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding-to
 .duel .garage{grid-template-columns:repeat(2,minmax(0,1fr))}
 .duel #ticker{grid-template-columns:minmax(0,1fr) minmax(0,.68fr) minmax(0,1fr);padding-inline:max(1.42vw,calc((100vw - 142vh)/2))}
 .duel .score .pts{color:var(--c)}
+.race .score .pts{font-size:clamp(17px,min(2.32vw,4.2vh),56px);color:var(--c)}
+.race .score .name{font-variant-numeric:tabular-nums;white-space:nowrap}
+.race .score{min-width:0}
+.race .clock{min-width:4ch;text-align:center}
+.race .center small{white-space:nowrap}
+.race.crowd .score .name{font-size:1.06vw}
 #teams{margin-left:1em;color:#ffdc68}
 #teams b{margin-right:.42em;padding:.12em .4em;background:#31415d;border-radius:.32em;color:white;font-size:.83em}
 #teams:hover{text-decoration:underline}
@@ -250,6 +256,7 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding-to
   .duel .detail svg{width:1.55em;height:1.55em}
 }
 @media(max-width:1050px){
+  .events .action span{display:none}
   footer button{padding:.32em .5em}
   footer,.tips,#join{font-size:11px;gap:.36em}
   .event small{font-size:9.5px;white-space:nowrap}
@@ -280,6 +287,7 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding-to
   .tips,#join{font-size:12px}
 }
 @media(max-width:840px){
+  .events .action{grid-column:1/-1}
   .derby.crowd .score .pts{grid-column:2;font-size:1em}
   .health{font-size:.78em}
   .event .title{font-size:15px}

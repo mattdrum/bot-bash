@@ -213,7 +213,8 @@ for(const players of [2,3,4,5,6])for(let m=0;m<modes.length;m++)for(let seed=0;s
       if(!a.out)assert.ok(Math.abs(a.x)<X+1&&Math.abs(a.z)<Z+1);
     }
   }
-  assert.ok(Math.abs(g.time-modes[m].seconds)<STEP*1.01);
+  if(g.track)assert.ok(g.track.leader.finish>0&&g.time<=g.track.leader.finish+8+STEP);
+  else assert.ok(Math.abs(g.time-modes[m].seconds)<STEP*1.01);
   assert.equal(g.left,0);
   const standings=g.standings();
   assert.equal(standings.length,g.teamPlay?2:players);
