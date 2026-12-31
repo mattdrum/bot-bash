@@ -74,6 +74,14 @@ header button:hover,#pause:hover{color:var(--gold)}
 .detail.regular svg,.detail.regular b{color:var(--c)}
 #matchPicker{display:grid;gap:1.04vh}
 .sectionTitle{gap:.9em}
+#courses{display:flex;align-items:center;gap:.36em;color:#b3c9e6;font-size:clamp(11px,1.01vw,23px)}
+#courses span{padding-right:.38em}
+#courses button{border:1px solid #49617e;border-radius:.5em;padding:.29em .7em;display:flex;align-items:center;gap:.52em;background:#192944;white-space:nowrap}
+#courses svg{width:2.1em;fill:none;stroke:currentColor;stroke-linejoin:round;stroke-width:3}
+#courses button:hover{background:#283e5e}
+#courses [aria-pressed=true]{color:#122336;background:#6ef6dc;border-color:#b1fff1}
+#courses [data-course="1"][aria-pressed=true]{background:#85e3ff}
+#courses [data-course="2"][aria-pressed=true]{background:#ffb45f;border-color:#ffdf91}
 h2{font-size:clamp(18px,2.94vh,50px)}
 .line{flex:1;height:1px;background:#384863}
 #arenaName{color:var(--muted);font-size:.97em;letter-spacing:.01em}
@@ -201,6 +209,9 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding-to
 .race .score .pts{font-size:clamp(17px,min(2.32vw,4.2vh),56px);color:var(--c)}
 .race .score .name{font-variant-numeric:tabular-nums;white-space:nowrap}
 .race .score{min-width:0}
+.race #ticker{padding:.65vh .7vw;gap:.48vw}
+.race .score{padding-block:.37em}
+.race #playBar{padding:.4vh 1.1vw;min-height:5.1vh}
 .race .clock{min-width:4ch;text-align:center}
 .race .center small{white-space:nowrap}
 .race.crowd .score .name{font-size:1.06vw}
@@ -287,6 +298,11 @@ footer{justify-content:space-between;border-top:1px solid var(--line);padding-to
   .tips,#join{font-size:12px}
 }
 @media(max-width:840px){
+  #matchPicker .sectionTitle:has(#courses:not([hidden])){flex-wrap:wrap;gap:.55em}
+  #courses{order:2;width:100%;justify-content:center}
+  #courses button{padding:.38em .52em;gap:.34em}
+  #courses span{display:none}
+  #courses svg{width:1.72em}
   .events .action{grid-column:1/-1}
   .derby.crowd .score .pts{grid-column:2;font-size:1em}
   .health{font-size:.78em}

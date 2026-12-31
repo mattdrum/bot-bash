@@ -46,17 +46,23 @@ if(location.hash==='#derby'||location.hash==='#overpass')mode=DERBY;
 let survival=saved?.survival===true;
 let derbyArena=Number.isInteger(saved?.derbyArena)&&Bash.derbyArenas[saved.derbyArena]?saved.derbyArena:Number(saved?.trapdoors===true);
 if(location.hash==='#overpass')derbyArena=2;
-if(location.hash==='#race')mode=RACE;
-const race={laps:saved?.race?.laps===5?5:3,reverse:saved?.race?.reverse===true};
+const courseLink=['#switchback','#sky-eight','#drop-zone'].indexOf(location.hash);
+if(location.hash==='#race'||courseLink>=0)mode=RACE;
+const race={laps:saved?.race?.laps===5?5:3,reverse:saved?.race?.reverse===true,
+  course:courseLink>=0?courseLink:Number.isInteger(saved?.race?.course)&&Bash.courses[saved.race.course]?saved.race.course:0};
 const ordinal=i=>i+(['','st','nd','rd'][i]||'th');
 const lapText=b=>b.finish?'Finished':'Lap '+Math.min(b.score+1,race.laps)+'/'+race.laps;
-const raceName=()=>modes[RACE].arena+(race.reverse?' Reverse':'');
+const raceName=()=>Bash.courses[race.course]+(race.reverse?' Reverse':'');
 const derbyTag=()=>survival?'Last bot standing':'KO race';
 let sound=saved?.sound!==false;
 function save(){try{localStorage.setItem('bot-bash-v1',JSON.stringify({kits,count,freeBall,mode,sound,survival,derbyArena,race}));}catch{}}
 const teamList=i=>builds.map((_,j)=>j).filter(j=>j%2===i).map(j=>'P'+(j+1)).join(' + ');
 function hintForEvent(){
-  if(mode===RACE)return 'Start '+(race.reverse?'left ←':'right →')+' · '+race.laps+' laps. Teal arrows boost. Dodge or jump orange hazards.';
+  if(mode===RACE)return 'Start '+(race.reverse?'left ←':'right →')+' · '+race.laps+' laps. '+[
+    'Teal arrows boost. Dodge or jump orange hazards.',
+    'Go over the bridge, then under it. Follow the arrows.',
+    'Yellow means a trapdoor is opening. Steer clear or jump.'
+  ][race.course];
   if(mode===DERBY&&derbyArena){
     const goal=survival?'One life. Last bot wins.':'Most KOs wins.';
     return goal+(derbyArena===1?' Dodge flashing doors or lose up to 20 HP.':' Side ramps go up. Drive under from the top or bottom.');
@@ -112,6 +118,11 @@ $('#how').onclick=help;$('#pause').onclick=pause;
 all('[data-seats]').forEach(el=>el.onclick=()=>setCount(Number(el.dataset.seats)));
 $('#teams').onclick=toggleTeams;
 $('#arenaName').onclick=toggleArena;
+all('[data-course]').forEach(el=>el.onclick=()=>setCourse(Number(el.dataset.course)));
+function setCourse(n){
+  if(mode!==RACE||view!=='workshop'||dialog)return;
+  race.course=n%Bash.courses.length;selectMode(mode);
+}
 function toggleArena(){
   if(view!=='workshop'||dialog)return;
   if(mode===RACE){race.reverse=!race.reverse;selectMode(mode);return;}
@@ -269,12 +280,14 @@ function selectMode(index,silent=false){
   $('#brief').textContent=hintForEvent();
   all('.event')[1].querySelector('small').textContent=ballTag()+' · 120s';
   all('.event')[DERBY].querySelector('small').textContent=derbyTag()+' · 90s';
-  all('.event')[RACE].querySelector('small').textContent=race.laps+' laps · '+(race.reverse?'Reverse':'Classic');
+  $('#courses').hidden=mode!==RACE;
+  all('[data-course]').forEach(el=>el.setAttribute('aria-pressed',String(Number(el.dataset.course)===race.course)));
+  all('.event')[RACE].querySelector('small').textContent=race.laps+' laps · '+Bash.courses[race.course];
   $('#teams').hidden=mode!==RACE&&mode!==DERBY&&(mode!==1||!canTeam());
   $('#teams').innerHTML='<b>LT / T</b> '+(mode===RACE?'Race '+(race.laps===3?5:3)+' laps':mode===DERBY?(survival?'Play KO race':'Play last bot standing'):teamPlay()?'Play free-for-all':'Play '+count/2+' vs '+count/2);
   const arena=$('#arenaName');
   arena.disabled=mode!==DERBY&&mode!==RACE;
-  arena.textContent=mode===RACE?'R3 / R   ·   Track   ‹ '+raceName()+' ›':mode===DERBY?'R3 / R   ·   Arena   ‹ '+Bash.derbyArenas[derbyArena]+' ›':modes[mode].arena;
+  arena.textContent=mode===RACE?'R3 / R   ·   ‹ '+(race.reverse?'Reverse ←':'Classic →')+' ›':mode===DERBY?'R3 / R   ·   Arena   ‹ '+Bash.derbyArenas[derbyArena]+' ›':modes[mode].arena;
   builds.forEach((_,i)=>explain(i,rows[i]));
   if(!silent)sfx('pick');
 }
@@ -388,6 +401,7 @@ function help(){
     <tr><td>2–6 bots</td><td>Y</td><td>Y</td></tr>
     <tr><td>Ball / Derby rules or race laps</td><td>LT</td><td>T</td></tr>
     <tr><td>Derby arena or race direction</td><td>Right stick click</td><td>R</td></tr>
+    <tr><td>Race track</td><td>Left stick click</td><td>V</td></tr>
     <tr><td>Fill or clear CPUs</td><td>RT</td><td>C</td></tr>
     <tr><td>Join / leave</td><td>A or Start (+) / B</td><td>K in workshop</td></tr>
     <tr><td>Choose part</td><td>D-pad</td><td>Arrow keys</td></tr>
@@ -424,6 +438,7 @@ function statsBoard(){
     columns.splice(2,1,['damageDealt','DMG dealt'],['damageTaken','DMG taken'],game.survival?['kos','KOs']:['deaths','Lives lost']);
   }
   if(game.track)columns.splice(2,1,['pads','Pads'],['best','Best lap'],['raceTime','Time']);
+  if(game.track?.drop)columns.splice(1,1,['falls','Falls']);
   const last=['KOs','Goals','Cells','Points',game.survival?'HP':'KOs','Place'][mode];
   const board=game.standings();
   const sides=game.teamPlay?'<div class="sides">'+board.map(s=>`<div style="--c:${s.color}">${s.name} <span>${teamList(s.i)}</span><b>${s.points}</b></div>`).join('')+'</div>':'';
@@ -462,11 +477,11 @@ function pause(){
     const substitute=()=>{
       owners=owners.map(o=>o===null?'cpu':o);disconnected.clear();ownersChanged();pause();
     };
-    showDialog(modes[mode].arena,'Paused','<p>Waiting for '+missing.join(' and ')+'. Reconnect and press A to rejoin.</p>'+statsBoard(),
+    showDialog(game.track?raceName():modes[mode].arena,'Paused','<p>Waiting for '+missing.join(' and ')+'. Reconnect and press A to rejoin.</p>'+statsBoard(),
       [['Wait for pad',wait],['Use CPU instead',substitute],['Workshop',backToWorkshop]],wait);
     return;
   }
-  showDialog(modes[mode].arena,'Paused','<p>'+hintForEvent()+'</p>'+statsBoard(),[['Resume',hideDialog],['Controls',help],['Restart',launch],['Workshop',backToWorkshop]],hideDialog);
+  showDialog(game.track?raceName():modes[mode].arena,'Paused','<p>'+hintForEvent()+'</p>'+statsBoard(),[['Resume',hideDialog],['Controls',help],['Restart',launch],['Workshop',backToWorkshop]],hideDialog);
 }
 function finish(){
   const table=game.standings(),tied=table[0].points===table[1].points;
@@ -506,7 +521,7 @@ function launch(){
   const split=Math.ceil(count/2);
   $('#ticker').style.gridTemplateColumns=duel?'':`repeat(${split},minmax(0,1fr)) ${game.teamPlay?'1.18':'1'}fr repeat(${count-split},minmax(0,1fr))`;
   const lbl=['A','B','X'];
-  const clockTitle=game.track?'Race time':mode===DERBY?(survival?'Survival':'KO race'):modes[mode].name+(duel?' · 1v1':'');
+  const clockTitle=game.track?Bash.courses[game.track.course]:mode===DERBY?(survival?'Survival':'KO race'):modes[mode].name+(duel?' · 1v1':'');
   const clock='<div class="center"><small>'+clockTitle+'</small><div class="readout">'+(game.teamPlay?'<span id="blue"></span><span class="clock"></span><span id="pink"></span>':'<span class="clock"></span>')+'</div></div>';
   $('#ticker').innerHTML=order.map((i,j)=>`${j===split?clock:''}
     <div class="score" data-i="${i}" style="--c:${pilots[i][1]};--team:${game.teamPlay?game.colors[i%2]:pilots[i][1]}">
@@ -529,7 +544,7 @@ function updateHud(){
   const clock=$('.clock');
   const reading=game.track&&t>10?game.time.toFixed(1)+'s':Math.floor(t/60)+':'+String(t%60).padStart(2,'0');
   if(game.track){
-    const label=$('#ticker .center small'),title=t<=10?'Time left':'Race time';
+    const label=$('#ticker .center small'),title=t<=10?'Time left':Bash.courses[game.track.course];
     if(label.textContent!==title)label.textContent=title;
   }
   if(clock.textContent!==reading){clock.textContent=reading;clock.classList.toggle('low',t<=10);}
@@ -552,7 +567,7 @@ function updateHud(){
       }
     }
     const count=b.train?.length;
-    const title=game.track?(b.finish?b.finish.toFixed(2)+'s':b.wrong>.35?'Turn back':lapText(b)):count?count+(count===1?' wagon':' wagons'):b.out>0&&mode!==DERBY?'Back in '+Math.ceil(b.out):pilots[b.i][0];
+    const title=game.track?(b.finish?b.finish.toFixed(2)+'s':b.fall?'Drop!':b.wrong>.35?'Turn back':lapText(b)):count?count+(count===1?' wagon':' wagons'):b.out>0&&mode!==DERBY?'Back in '+Math.ceil(b.out):pilots[b.i][0];
     if(h.label.textContent!==title)h.label.textContent=title;
     const cd=[b.boost/2.25,b.toolCD/game.toolCooldown[b.tool],b.gadgetCD/Bash.gadgetCooldown[b.gadget]];
     h.meters.forEach((el,j)=>{
@@ -566,6 +581,8 @@ function updateHud(){
   const hint=mode===0?((Bash.gates(game.time)?'Side':'Top & bottom')+' gates open · Switch in '+Math.ceil(8-game.time%8)+'s'):mode===1?(duel?'P1 shoots right   /   P2 shoots left':game.freeBall?'Score in any rival goal · Last touch wins the point':hintForEvent()):mode===TRAIN?(t<=10?'Get to your depot! Only delivered wagons score.':'Bank at your depot · 1 point per wagon + 1 per set of 3'):'Carry up to 3 cells to your vault';
   const danger=game.doors.find(d=>d.warning||d.open);
   const rule=game.track?(game.track.leader?.finish?'P'+(game.track.leader.i+1)+' finished first · '+t+'s to cross the line':
+    game.track.drop?'Yellow warns · Red drops · Dodge or jump the doors':
+    game.track.eight?'Follow the arrows over and under · Teal pads boost':
     'Follow the arrows · Teal pads boost · Draft behind rivals for speed'):
     danger?(danger.x<0?'Left':'Right')+' trapdoor '+(danger.warning?'opening soon':'open')+' · Jump or steer clear!':
     mode===DERBY?(game.survival?game.bots.filter(b=>b.hp>0).length+' still standing · Most HP wins at time':'Most KOs wins · Damage breaks ties · Wall slams +5'):hint;
@@ -597,7 +614,7 @@ window.addEventListener('keydown',ev=>{
   if(ev.ctrlKey||ev.metaKey||ev.altKey)return;
   const key=ev.code;
   if(key==='Tab')tabNavigation=true;
-  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','Space','KeyW','KeyA','KeyS','KeyD','KeyJ','KeyK','KeyQ','KeyE','KeyX','KeyM','KeyF','KeyH','KeyY','Digit2','KeyG','KeyL','KeyT','KeyC','KeyR'].includes(key))return;
+  if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown','Enter','Escape','Space','KeyW','KeyA','KeyS','KeyD','KeyJ','KeyK','KeyQ','KeyE','KeyX','KeyM','KeyF','KeyH','KeyY','Digit2','KeyG','KeyL','KeyT','KeyC','KeyR','KeyV'].includes(key))return;
   if(tabNavigation&&!dialog&&ev.target.matches('button:focus-visible')&&(key==='Enter'||key==='Space'))return;
   tabNavigation=false;
   ev.preventDefault();if(ev.repeat)return;
@@ -612,6 +629,7 @@ window.addEventListener('keydown',ev=>{
     else if(key==='KeyY')setCount(count===6?2:count+1);
     else if(key==='KeyT')toggleTeams();
     else if(key==='KeyR')toggleArena();
+    else if(key==='KeyV')setCourse(race.course+1);
     else if(key==='KeyC')toggleCPUs();
     else if(key==='Digit2')shareKeyboard();
     else if(shared()&&(key.startsWith('Arrow')||key==='KeyL'))menuInput(owners.indexOf('key2'),({ArrowLeft:'left',ArrowRight:'right',ArrowUp:'up',ArrowDown:'down',KeyL:'bolt'})[key]);
@@ -688,6 +706,7 @@ function padInput(pad,switched=false){
     if(hit(8)){help();return;}
     if(hit(3)&&!switched&&idx===owners.find(o=>typeof o==='number')){setCount(count===6?2:count+1);return true;}
     if(hit(6)&&!switched){toggleTeams();return true;}
+    if(hit(10)&&!switched&&mode===RACE){setCourse(race.course+1);return true;}
     if(hit(11)&&!switched&&(mode===DERBY||mode===RACE)){toggleArena();return true;}
     if(hit(7)&&!switched){toggleCPUs();return true;}
     menuInput(i,hit(9)?'start':hit(2)?'bolt':hit(4)?'prev':hit(5)?'next':up?'up':down?'down':left?'left':right?'right':'');

@@ -111,7 +111,7 @@ class BotEffects {
       const pit=e.type==='fall';
       const u=Math.min(1,t/(pit?.51:.78));
       const f=pit?0:Math.min(1.38,Math.hypot(e.vx,e.vz)*.22)*u/(Math.hypot(e.vx,e.vz)||1);
-      bot.position.set(e.x+f*e.vx,e.y+(pit?.33:1.22)*Math.sin(u*Math.PI)-u*u*(pit?1:2.3),e.z+f*e.vz);
+      bot.position.set(e.x+f*e.vx,e.base+e.y+(pit?.33:1.22)*Math.sin(u*Math.PI)-u*u*(pit?1:2.3),e.z+f*e.vz);
       bot.rotation.set(u*4.7,e.angle+u*2.7,u*3.4,'YXZ');
       bot.scale.setScalar(1-u*u);
       bot.visible=u<1;

@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Bot Bash • Local multiplayer</title>
-<link rel="stylesheet" href="style.css?v=2">
+<link rel="stylesheet" href="style.css?v=3">
 <link rel="icon" href="bot.svg">
 </head>
 <body>
@@ -27,7 +27,14 @@
   </header>
   <section class="garage" aria-label="Robot workshop"></section>
   <div id="matchPicker">
-    <div class="sectionTitle"><h2>Choose event</h2><span class="line"></span><button id="arenaName" disabled></button></div>
+    <div class="sectionTitle"><h2>Choose event</h2><span class="line"></span>
+      <div id="courses" role="group" aria-label="Race track" hidden>
+        <span>L3 / V</span>
+        <button data-course="0"><svg viewBox="0 0 42 24"><path d="M10 21a9 9 0 1 1 0-18c6 0 8 4 12 4s6-4 10-4a9 9 0 0 1 0 18Z"/></svg>Switchback</button>
+        <button data-course="1"><svg viewBox="0 0 42 24"><path d="M15 5a9 9 0 1 0 0 14L27 5a9 9 0 1 1 0 14Z"/></svg>Sky Eight</button>
+        <button data-course="2"><svg viewBox="0 0 42 24"><path d="M3 5q0-2 3-2h6l7 4h8l6-4h4q2 0 2 3v7l-8 8H10l-7-6Z"/></svg>Drop Zone</button>
+      </div>
+      <button id="arenaName" disabled></button></div>
     <div class="events"></div>
     <div class="objective"><span id="brief"></span><button id="teams" hidden></button></div>
   </div>
@@ -60,12 +67,12 @@
 <div role="status" id="notice" hidden></div>
 <noscript>Enable JavaScript in your browser to play Bot Bash.</noscript>
 <script src="vendor/three.min.js"></script>
-<script src="rules.js?v=2"></script>
+<script src="rules.js?v=3"></script>
 <script src="models.js"></script>
-<script src="circuit.js"></script>
-<script src="wrecks.js"></script>
-<script src="arena.js?v=2"></script>
+<script src="circuit.js?v=3"></script>
+<script src="wrecks.js?v=3"></script>
+<script src="arena.js?v=3"></script>
 <script src="audio.js?v=2"></script>
-<script src="app.js?v=2"></script>
+<script src="app.js?v=3"></script>
 </body>
 </html>

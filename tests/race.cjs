@@ -1,7 +1,7 @@
 'use strict';
 const assert=require('node:assert/strict');
 const {Game,RACE,STEP,fresh}=require('../rules.js');
-const race=(n=2,reverse=false,laps=3,seed=1)=>new Game(RACE,fresh(n),seed,false,false,0,{reverse,laps});
+const race=(n=2,reverse=false,laps=3,seed=1,course=0)=>new Game(RACE,fresh(n),seed,false,false,0,{reverse,laps,course});
 const idle=Array(6).fill({});
 function put(g,b,s,lane=0,speed=0){
   const road=g.track.at(s,lane);
@@ -79,9 +79,52 @@ for(const reverse of [false,true]){
   assert.ok(g.shove(b,a,1,0,25,0,'second'),'a golden tool can finish its own combo');
   assert.ok(b.vx<=4.001);
 }
+for(const reverse of [false,true]){
+  const g=race(2,reverse,3,44,1),t=g.track,[a,b]=g.bots;
+  put(g,a,t.over);put(g,b,t.under);
+  g.step(idle);
+  assert.ok(Math.hypot(a.x-b.x,a.z-b.z)<.001&&a.base-b.base>4);
+  assert.equal(t.underSpan(a),false);assert.equal(t.underSpan(b),true);
+  g.attack(a,5);g.attack(b,5);
+  assert.equal(b.stats.hits+a.stats.hits,0,'pulse cannot cross the deck');
+  assert.equal(g.shove(a,b,0,1,20),undefined);
+  for(const lane of [-3.36,0,3.36]){
+    for(const [bot,s] of [[a,t.over],[b,t.under]]){
+      put(g,bot,s-13,lane);
+      for(let d=-13;d<=13;d+=.2){
+        const p=t.at(s+d,lane);
+        bot.x=p.x;bot.z=p.z;
+        t.drive(g,bot,STEP);
+        assert.ok(Math.abs(bot.distance-s-d)<.04,'keep progress on the correct level');
+        if(bot===b)assert.equal(bot.base,0);
+        else if(Math.abs(d)<5)assert.ok(bot.base>4);
+      }
+    }
+  }
+  for(let j=0;j<4;j++){
+    const hGame=race(3,reverse,3,1,2),h=hGame.track.hatches[j],[faller,jumper,safe]=hGame.bots;
+    hGame.time=4.45-h.phase+8;
+    put(hGame,faller,h.s,h.offset);
+    put(hGame,jumper,h.s+.12,h.offset);
+    put(hGame,safe,h.s,-Math.sign(h.offset)*2.6);
+    jumper.y=2.06;
+    hGame.step(idle);
+    assert.ok(h.warning&&!h.open&&hGame.events.some(e=>e.type==='warning'));
+    hGame.time=6.32-h.phase+8;
+    hGame.step(idle);
+    assert.ok(h.open===1&&faller.fall===h&&faller.stats.falls===1);
+    assert.ok(hGame.events.some(e=>e.type==='fall')&&hGame.events.some(e=>e.type==='hatch'));
+    assert.equal(jumper.out,0);assert.equal(safe.out,0);
+    put(hGame,safe,h.s+8);put(hGame,jumper,h.s+4);
+    const distance=faller.distance;
+    for(let k=0;k<61;k++)hGame.step(idle);
+    assert.ok(!faller.out&&faller.inv&&faller.road.offset*h.offset<0);
+    assert.ok(Math.abs(faller.distance-distance)<.02&&faller.score===0);
+  }
+}
 let total=0;
-for(const reverse of [false,true])for(const laps of [3,5])for(let n=2;n<=6;n++)for(let j=0;j<3;j++){
-  const g=race(n,reverse,laps,1376761*(j*6+n));
+for(const course of [0,1,2])for(const reverse of [false,true])for(const laps of [3,5])for(let n=2;n<=6;n++)for(let j=0;j<3;j++){
+  const g=race(n,reverse,laps,1376761*(j*6+n),course);
   assert.equal(g.track.laps,laps);
   for(const a of g.bots)for(const b of g.bots)if(a!==b)assert.ok(Math.hypot(a.x-b.x,a.z-b.z)>a.r+b.r);
   while(!g.ended){
@@ -94,7 +137,7 @@ for(const reverse of [false,true])for(const laps of [3,5])for(let n=2;n<=6;n++)f
   }
   const order=g.standings().map(({i})=>g.bots[i]);
   assert.ok(order[0].finish>0&&order[0].finish<laps*23);
-  assert.ok(order.every((b,i)=>b.place===i+1&&b.bestLap>0&&b.score>=laps-1));
+  assert.ok(order.every((b,i)=>b.place===i+1&&b.bestLap>0&&b.score>=laps-1),'Course '+course+' seed '+j+' bots '+n);
   total++;
 }
-console.log(total+' CPU races passed, plus grid spacing, wrong way, lap credit, boosts, jumps, moving obstacles, drafting, photo finish and timeout.');
+console.log(total+' CPU races passed across all tracks. Also checked overlap at the crossing, attacks, warnings, falls, safe lanes, jumps, lap credit, drafting, photo finishes and timeout.');

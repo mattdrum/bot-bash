@@ -315,6 +315,7 @@ try{
     await page.goto(new URL('Circuit%20Rush.html',file).href);
     await page.waitForURL('**/index.html#race');
     await page.waitForFunction(()=>typeof Lobby==='object'&&Lobby.mode===Bash.RACE);
+    await page.locator('[data-course="0"]').click();
     await page.locator('[data-seats="6"]').click();
     await press('all',0);
     assert.deepEqual(await seats(),[0,1,2,3,4,5]);
@@ -344,7 +345,51 @@ try{
     await press(0,0);
     assert.equal(await page.evaluate(()=>Lobby.game.bots.every(b=>!b.finish&&!b.bestLap&&b.score===0)),true);
     await press(0,9);await page.getByRole('button',{name:'Workshop',exact:true}).click();
-    console.log('Circuit Rush shortcut, reverse, 3/5 laps, six pads, tools, finish order, fastest lap and rematch passed.');
+    await press(0,10);
+    assert.equal(await page.locator('[data-course="1"]').getAttribute('aria-pressed'),'true');
+    const original=await seats();
+    for(const course of [1,2]){
+      if(course===2)await page.keyboard.press('KeyV');
+      assert.deepEqual(await seats(),original);
+      assert.equal(await page.locator('[data-course][aria-pressed="true"]').getAttribute('data-course'),String(course));
+      for(const [width,height] of [[915,515],[1366,768],[1920,1080],[1024,768]]){
+        await page.setViewportSize({width,height});
+        const size=await page.evaluate(()=>[document.documentElement.scrollWidth,document.documentElement.scrollHeight]);
+        assert.deepEqual(size,[width,height]);
+      }
+      await page.setViewportSize({width:1366,height:768});
+      await press(0,9);await waitPlay();
+      assert.equal(await page.evaluate(()=>Lobby.game.track.course),course);
+      if(course===1){
+        await page.evaluate(()=>{
+          const g=Lobby.game,t=g.track;
+          for(const [i,s] of [t.over,t.under].entries()){
+            const b=g.bots[i],p=t.at(s);
+            Object.assign(b,{x:p.x,z:p.z,road:p,distance:s,base:p.base});
+          }
+        });
+        await page.waitForFunction(()=>Lobby.game.track.underSpan(Lobby.game.bots[1]));
+        await page.evaluate(async()=>{for(let j=0;j<6;j++)await frame()});
+        assert.equal(await page.evaluate(()=>Lobby.game.bots[0].base-Lobby.game.bots[1].base),4.65);
+      }else{
+        await page.evaluate(()=>{
+          const g=Lobby.game,t=g.track,b=g.bots[0],h=t.hatches[0],p=t.at(h.s,h.offset);
+          Object.assign(b,{x:p.x,z:p.z,road:p,distance:h.s});
+          g.time=5.5;
+        });
+        await page.waitForFunction(()=>Lobby.game.bots[0].stats.falls===1);
+        await page.waitForFunction(()=>!Lobby.game.bots[0].out);
+        assert.ok(await page.evaluate(()=>Lobby.game.bots[0].road.offset<0));
+      }
+      await press(0,9);await page.getByRole('button',{name:'Workshop',exact:true}).click();
+    }
+    await page.reload();await page.waitForSelector('[data-course="2"][aria-pressed="true"]');
+    for(const [i,hash] of ['switchback','sky-eight','drop-zone'].entries()){
+      await page.goto('about:blank');await page.goto(file+'#'+hash);
+      await page.waitForSelector('[data-course="'+i+'"][aria-pressed="true"]');
+      assert.equal(await page.evaluate(()=>Lobby.mode===Bash.RACE),true);
+    }
+    console.log('Circuit Rush passed on all tracks. Checked six pads, switching tracks, 3/5 laps, reverse, height separation, trapdoor recovery, results, saved settings and links.');
   }
   async function joinChecks(){
     const empty=[null,null,null,null];

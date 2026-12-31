@@ -4,6 +4,7 @@ const T=THREE,{X,Z,GOAL,TRAIN,DERBY,MAX_HP,DEPOT_RADIUS,pilots,gates}=Bash;
 const {Batch,lights,robot,dispose}=Models;
 const tau=Math.PI*2;
 const rollAxis=new T.Vector3(0,0,1);
+const inclineAxis=new T.Vector3();
 const fieldWidth=30,fieldDepth=18;
 function floor(game,side){
   const {mode,vaults,colors}=game;
@@ -526,8 +527,8 @@ class Display{
     if(!game.track)for(const r of this.rinks)r.scale.set(game.field.scale,1,game.field.scale);
     this.scene.add(...this.rinks);
     this.overpass=game.bridge?makeBridge(game.bridge):null;
-    if(this.overpass){
-      this.scene.add(this.overpass);
+    if(this.overpass)this.scene.add(this.overpass);
+    if(this.overpass||game.track?.eight){
       this.scene.traverse(m=>{if(m.isLight)m.layers.enable(1);});
     }
     this.doors=game.doors.map(makeDoor);
@@ -566,12 +567,28 @@ class Display{
     this.overlay.width=Math.round(w*pixel);this.overlay.height=Math.round(h*pixel);
     this.renderer.setSize(this.overlay.width,this.overlay.height,false);
     this.ctx.setTransform(pixel,0,0,pixel,0,0);
-    const half=Math.max(this.game.track?20.28:16.94,8.92*w/h)*this.game.field.scale,v=half*h/w;
+    const field=this.game.field;
+    let half=Math.max(16.94,8.92*w/h)*field.scale;
+    this.depth=.829;this.rise=.559;
+    if(this.game.track){
+      // Fit the entire model, including the lower service floor and far rail.
+      // A low viewing angle on wide TVs keeps the heights easy to judge.
+      const wide=field.x+.46;
+      this.depth=Bash.clamp((wide*h/w-1.52)/field.z,.69,.93);
+      this.rise=Math.sqrt(1-this.depth**2);
+      half=Math.max(wide,(field.z*this.depth+2.08*this.rise+.19)*w/h);
+      this.cam.position.set(0,-.74+this.depth*54,this.rise*54);
+      this.cam.lookAt(0,-.74,0);
+    }
+    const v=half*h/w;
     this.px=w/(half*2);
     Object.assign(this.cam,{left:-half,right:half,top:v,bottom:-v});
     this.cam.updateProjectionMatrix();
   }
-  pos(x,z,y=0){return [this.w/2+x*this.px,this.h/2+(z*.829-(y-.16)*.559)*this.px];}
+  pos(x,z,y=0){
+    const target=this.game?.track?-.74:.16;
+    return [this.w/2+x*this.px,this.h/2+(z*(this.depth??.829)-(y-target)*(this.rise??.559))*this.px];
+  }
   event(e){
     const {x,z,type,color,label,base}=e;
     const effects=this.players[e.i]?.effects;
@@ -679,12 +696,12 @@ class Display{
   revealDrivers(g){
     const bridge=g.bridge,visible=[];
     for(const b of g.bots){
-      if(b.onBridge||b.out)continue;
-      const [x,z]=this.pos(b.x,b.z,b.y);
-      const behind=Math.abs(b.x)>bridge.span-b.r&&Math.abs(b.x)<bridge.end+b.r&&
+      if(b.onBridge||b.out||g.track&&!g.track.underSpan(b))continue;
+      const [x,z]=this.pos(b.x,b.z,b.base+b.y);
+      const behind=bridge&&Math.abs(b.x)>bridge.span-b.r&&Math.abs(b.x)<bridge.end+b.r&&
         b.z<-bridge.side&&b.z>-bridge.side-bridge.elevation(b.x)*29/43-b.r-.42;
       const overlap=g.bots.some(o=>{
-        if(o.out||!o.onBridge)return false;
+        if(o.out||!(o.onBridge||g.track&&o.base>1))return false;
         const [u,v]=this.pos(o.x,o.z,o.base+o.y);
         return Math.hypot(x-u,z-v)<1.85*this.px;
       });
@@ -711,12 +728,12 @@ class Display{
     ctx.restore();
   }
   raceBoard(g){
-    const ctx=this.ctx,p=this.px,lead=g.track.leader;
-    const [x,y]=this.pos(0,.21,.56);
+    const board=g.track.board,ctx=this.ctx,p=this.px,lead=g.track.leader;
+    const [x,y]=this.pos(board.x,board.z,.56);
     const finished=!!lead?.finish;
     const lap=Math.min((lead?.score||0)+1,g.track.laps);
     const color=lead?pilots[lead.i][1]:'#58f6d7';
-    ctx.save();ctx.translate(x,y);ctx.textAlign='center';ctx.textBaseline='middle';
+    ctx.save();ctx.translate(x,y);ctx.scale(board.size,Math.min(1,this.depth/.82));ctx.textAlign='center';ctx.textBaseline='middle';
     ctx.fillStyle='#e2f3ff';ctx.font='italic 900 '+p*1.23+'px Barlow,Arial';
     ctx.fillText(finished?'WINNER':lap===g.track.laps?'FINAL LAP':'LAP '+lap+' / '+g.track.laps,-2.3*p,0,6.26*p);
     ctx.fillStyle=color;ctx.font='italic 900 '+p*1.36+'px Barlow,Arial';
@@ -726,7 +743,7 @@ class Display{
   render(dt){
     const g=this.game,t=g.time,ctx=this.ctx,p=this.px;
     if(this.overpass)this.overpass.userData.update(g,this.players,dt);
-    if(g.track)this.rinks[0].userData.update();
+    if(g.track)this.rinks[0].userData.update(dt);
     for(const door of this.doors)door.userData.update(t);
     if(this.rinks.length===2)this.rinks.forEach((r,i)=>r.visible=i===gates(t));
     ctx.clearRect(0,0,this.w,this.h);
@@ -756,6 +773,13 @@ class Display{
       if(g.bridge){
         ring.rotation.set(-Math.PI/2,0,b.tilt,'ZXY');
         s.rotation.copy(ring.rotation);
+      }
+      if(g.track){
+        const grade=b.finish?0:Math.atan(b.road.grade);
+        inclineAxis.set(-b.road.tz,0,b.road.tx);
+        if(b.y<.21)bot.rotateOnWorldAxis(inclineAxis,grade);
+        ring.rotation.set(-Math.PI/2,0,0);
+        ring.rotateOnWorldAxis(inclineAxis,grade);s.quaternion.copy(ring.quaternion);
       }
       if(b.tool===2&&attack>.05){
         ctx.save();ctx.strokeStyle='#68ebff';ctx.lineWidth=.06*p;ctx.globalAlpha=attack*.78;
@@ -799,7 +823,7 @@ class Display{
       });
     }
     if(g.mode===TRAIN)this.drawTrains(g);
-    if(g.bridge)this.revealDrivers(g);
+    if(g.bridge||g.track?.eight)this.revealDrivers(g);
     this.renderer.render(this.scene,this.cam);
     if(g.track)this.raceBoard(g);
     this.shake=Math.max(0,this.shake-dt);
@@ -847,13 +871,14 @@ class Display{
       ctx.fillText('P'+(b.i+1),x,h);
       if(b.finish)continue;
       if(b.wrong>.35){
-        const [xx,zz]=this.pos(b.x,b.z,b.y+.62);
+        const [xx,zz]=this.pos(b.x,b.z,b.base+b.y+.62);
         ctx.save();ctx.translate(xx,zz);ctx.rotate(Math.atan2(.829*b.road.tz,b.road.tx));
         ctx.lineWidth=Math.max(3,.24*p);ctx.strokeStyle='#ffca3e';
         ctx.beginPath();ctx.moveTo(1.45*p,-.76*p);ctx.lineTo(2.24*p,0);ctx.lineTo(1.45*p,.76*p);ctx.stroke();ctx.restore();
       }
-      if(g.bridge&&(b.onBridge||Math.abs(b.x)<g.bridge.span&&Math.abs(b.z)<g.bridge.side)){
-        const top=b.onBridge,dir=top?-1:1;
+      if(g.bridge&&(b.onBridge||Math.abs(b.x)<g.bridge.span&&Math.abs(b.z)<g.bridge.side)||
+        g.track?.eight&&(b.base>1.8||g.track.underSpan(b))){
+        const top=b.onBridge||b.base>1.8,dir=top?-1:1;
         ctx.beginPath();ctx.moveTo(x+1.19*u,h-dir*.22*u);
         ctx.lineTo(x+2.01*u,h-dir*.22*u);ctx.lineTo(x+1.6*u,h+dir*.37*u);
         ctx.closePath();ctx.stroke();ctx.fillStyle=top?'#ffcb51':'#75e9ff';ctx.fill();
@@ -878,7 +903,7 @@ class Display{
       if(b.cargo)for(let j=0;j<b.cargo;j++){
         ctx.fillStyle='#ffda45';ctx.fillRect(x+(j-.5*b.cargo)*.39*u,h+u*.79,u*.31,u*.31);
       }
-      ctx.save();ctx.translate(cx,z+.35*p);ctx.scale(1,.83);ctx.rotate(-b.angle);
+      ctx.save();ctx.translate(cx,z+.35*p);ctx.scale(1,this.depth);ctx.rotate(-b.angle);
       ctx.beginPath();ctx.moveTo(-.26*p,1.31*p);ctx.lineTo(.26*p,1.31*p);ctx.lineTo(0,1.66*p);ctx.closePath();
       ctx.stroke();ctx.fillStyle=c;ctx.fill();ctx.restore();
       if(b.anchor>0||b.inv>0){

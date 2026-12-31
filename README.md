@@ -53,6 +53,7 @@ On recognized Switch Pro controllers with standard browser mapping, use the prin
 | Switch Derby rules | LT | T |
 | Change Derby arena | Click the right stick (R3) | R |
 | Switch 3 or 5 laps in Circuit Rush | LT | T |
+| Pick a race track | Click the left stick (L3) | V |
 | Reverse the course | Click the right stick (R3) | R |
 | Bot Ball teams or free-for-all with four or six bots | LT | T |
 | Choose row or part | D-pad or left stick | Arrow keys |
@@ -75,7 +76,7 @@ Point your bot at the target and tap an action. Each coloured bar under your rob
 - **Scrap Heist** lasts two minutes. Drive into gold cells to carry up to three at once. Bank them in the vault marked with your player number. Your bot slows with each cell. Big hits spill cargo and conveyor belts move robots and loose cells. A cell thrown directly into a vault scores for its owner.
 - **Treasure Train** lasts two minutes. Drive through loose gold wagons to hitch them to your robot. Cut through a rival’s train to take the wagon you hit and everything behind it. Bring your train back to the depot bearing your player number to score.
 - **Demolition Derby** gives every robot 100 HP in a closed arena. Use the rules below to play for knockouts or survival.
-- **Circuit Rush** sends two to six robots around Switchback. Cross the finish line first after three or five laps.
+- **Circuit Rush** sends two to six robots around one of three tracks. Cross the finish line first after three or five laps.
 
 Tied leaders share a draw. A rematch starts with fresh scores. All events have their own arena.
 
@@ -83,11 +84,17 @@ The racing circuit uses the same wide view for every group. In the other events,
 
 ### Circuit Rush
 
-Open [Circuit Rush](https://mattdrum.github.io/bot-bash/#race) or **Circuit Rush.html**. Set the lap count with **LT / T** and the direction with **R3 / R**. The starting spots shuffle on each rematch.
+Open [Circuit Rush](https://mattdrum.github.io/bot-bash/#race) or **Circuit Rush.html**. Click a track above the event tiles or cycle tracks with **L3 / V**. Set the lap count with **LT / T** and the direction with **R3 / R**. The starting spots shuffle on each rematch.
+
+| Track | What to watch for |
+| --- | --- |
+| [Switchback](https://mattdrum.github.io/bot-bash/#switchback) | Rolling bends, a sliding bumper and orange rumble strips. Try a wide line to pick up a speed pad. |
+| [Sky Eight](https://mattdrum.github.io/bot-bash/#sky-eight) | Take the gold bridge first, then come back through the blue underpass. The bridge fades for drivers underneath. Tools and collisions only affect rivals on the same level. |
+| [Drop Zone](https://mattdrum.github.io/bot-bash/#drop-zone) | Four sliding trapdoors open in turn. Watch for a yellow warning, then follow the safe arrows or jump. If you fall, you return to the safe lane at the same distance. |
 
 - Steer in the direction you want to travel. Start right on Classic and left on Reverse. Follow the white arrows. An amber arrow beside your robot shows how to turn back if you drive the wrong way.
 - Take the short line inside a bend or swing wide for the teal speed pads. Line up close behind another moving bot to draft. Pale blue streaks mean you’re getting a speed boost.
-- Dodge the tyre stacks and the sliding bumper. The striped orange patches slow you down. Jump jets clear all three, and every obstacle has a path around it.
+- Dodge the tyre stacks and the sliding bumper. The striped orange patches slow you down. Jump jets clear these hazards and open trapdoors. Every obstacle has a path around it.
 - Use tools to knock rivals off their line. The magnet gives you a short burst when it connects. Tools recharge more slowly in races so you have time to recover.
 - Your panel shows your lap and position. The centre board shows the leader. Once the first bot finishes, everyone else has up to eight seconds to race for the other places. After two minutes the race ends even if nobody has finished. Unfinished racers rank by distance around the course.
 

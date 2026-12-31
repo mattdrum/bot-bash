@@ -220,35 +220,94 @@ function alignTrain(bot,{x:X,z:Z}){
   }
 }
 
-// A single ribbon defines the asphalt, collision rails, obstacles and racing line.
-// s is distance along the centreline in metres. Positive offsets cut inside.
+const courses=['Switchback','Sky Eight','Drop Zone'];
+// Fillet a closed polygon with tangent arcs. A constant corner radius leaves
+// room for three side-by-side bots, even on the two tight upper corners.
+function dropRoute(add){
+  const corners=[[0,7.08],[8.5,7.08],[15.8,.8],[15.8,-7.08],[9.6,-7.08],
+    [4.25,-4.07],[-1.4,-4.07],[-8.4,-7.08],[-15.8,-7.08],[-15.8,1.3],[-9.9,7.08],[0,7.08]];
+  let x=0,z=7.08;
+  add(x,z);
+  function line(a,b){
+    const n=Math.ceil(len(a-x,b-z)*3);
+    for(let j=1;j<=n;j++)add(x+(a-x)*j/n,z+(b-z)*j/n);
+  }
+  for(let k=1;k<corners.length-1;k++){
+    const [a,b]=corners[k],[u,v]=corners[k-1],[q,r]=corners[k+1];
+    const heading=Math.atan2(b-v,a-u),exit=Math.atan2(r-b,q-a);
+    const turn=Math.atan2(Math.sin(exit-heading),Math.cos(exit-heading));
+    const radius=3.87,cut=radius*Math.tan(Math.abs(turn)/2);
+    const startX=a-cut*Math.cos(heading),startZ=b-cut*Math.sin(heading);
+    line(startX,startZ);
+    const steps=Math.ceil(radius*Math.abs(turn)*3);
+    for(let j=1;j<=steps;j++){
+      const angle=heading+turn*j/steps;
+      x=startX+Math.sign(turn)*radius*(Math.sin(angle)-Math.sin(heading));
+      z=startZ-Math.sign(turn)*radius*(Math.cos(angle)-Math.cos(heading));
+      add(x,z);
+    }
+  }
+  line(0,7.08);
+}
+// The two inner tangents cross at the origin. Starting on the lower left
+// keeps the grid and finish stripe clear of both bridge approaches.
+function eightRoute(add,a,r){
+  const angle=Math.asin(r/a),join=a-r*Math.sin(angle),z=r*Math.cos(angle);
+  for(let j=0;j<24;j++){
+    const t=angle*j/24;
+    add(-a+r*Math.sin(t),r*Math.cos(t));
+  }
+  for(let j=0;j<40;j++)add(join*(j/20-1),z*(1-j/20));
+  for(let j=0;j<104;j++){
+    const t=Math.PI+angle-(Math.PI+2*angle)*j/104;
+    add(a+r*Math.sin(t),r*Math.cos(t));
+  }
+  for(let j=0;j<40;j++)add(join*(1-j/20),z*(1-j/20));
+  for(let j=0;j<=80;j++){
+    const t=Math.PI-angle+(Math.PI+angle)*j/80;
+    add(-a+r*Math.sin(t),r*Math.cos(t));
+  }
+}
+
+// One centreline defines the road mesh, collision rails, obstacles and racing
+// line. Keep curvilinear progress (s) independent of world position and height.
 class Circuit {
-  constructor(scale,reverse,laps){
+  constructor(scale,reverse,laps,course=0){
+    this.course=Number.isInteger(course)&&courses[course]?course:0;
+    this.eight=this.course===1;this.drop=this.course===2;
     this.laps=laps;this.reverse=reverse;
     this.width=2.76*scale;
     this.dir=reverse?-1:1;
-    const pts=this.pts=[],a=10.25,r=5.57;
+    const pts=this.pts=[],a=8.8,r=7.02;
     let length=0;
     const add=(x,z)=>{
       x*=scale*this.dir;z*=scale;
       if(pts.length)length+=dist(pts.at(-1),{x,z});
       pts.push({x,z,s:length});
     };
-    for(let i=0;i<32;i++)add(a*i/32,r);
-    for(let i=0;i<56;i++){
-      const t=Math.PI*i/56;
-      add(a+r*Math.sin(t),r*Math.cos(t));
+    if(this.eight){
+      this.island=8.98*scale*this.dir;
+      eightRoute(add,8.98,6.9);
+      const [deck,tunnel]=pts.filter(p=>p.x===0&&p.z===0);
+      this.over=deck.s;this.under=tunnel.s;
+    }else if(this.drop)dropRoute(add);
+    else{
+      for(let i=0;i<32;i++)add(a*i/32,r);
+      for(let i=0;i<56;i++){
+        const t=Math.PI*i/56;
+        add(a+r*Math.sin(t),r*Math.cos(t));
+      }
+      for(let i=0;i<72;i++){
+        const f=i/72;
+        // Flow around the timing tower, then sweep back out before the hairpin.
+        add(a-2*a*f,-r+1.76*Math.sin(Math.PI*f)**2*(1+.34*Math.sin(2*Math.PI*f)));
+      }
+      for(let i=0;i<56;i++){
+        const t=Math.PI*i/56;
+        add(-a-r*Math.sin(t),-r*Math.cos(t));
+      }
+      for(let i=0;i<=32;i++)add(-a+a*i/32,r);
     }
-    for(let i=0;i<72;i++){
-      const f=i/72;
-      // Flow around the timing tower, then sweep back out before the hairpin.
-      add(a-2*a*f,-r+1.76*Math.sin(Math.PI*f)**2*(1+.34*Math.sin(2*Math.PI*f)));
-    }
-    for(let i=0;i<56;i++){
-      const t=Math.PI*i/56;
-      add(-a-r*Math.sin(t),-r*Math.cos(t));
-    }
-    for(let i=0;i<=32;i++)add(-a+a*i/32,r);
     this.length=length;
     for(let i=0;i<pts.length;i++){
       const p=pts[i],prev=pts[i?i-1:pts.length-2],next=pts[i===pts.length-1?1:i+1];
@@ -258,23 +317,76 @@ class Circuit {
         p.vx=next.x-p.x;p.vz=next.z-p.z;p.size=next.s-p.s;
       }
     }
-    this.pads=[.109,.397,.795].map((f,i)=>({s:f*length,offset:[-1.38,-1.74,-1.4][i],w:3.15,d:3.42}));
-    this.strips=[.313,.895].map(f=>({s:f*length,offset:1.89,w:4.9,d:2.25}));
-    this.obstacles=[.21,.713].map(f=>({s:f*length,offset:2.94,r:1.39}));
-    this.slider={s:length*.56,r:1.37,moving:true};
-    this.obstacles.push(this.slider);
+    const pads=this.eight?[.061,.305,.559,.798]:this.drop?[.154,.553,.841]:[.105,.397,.795];
+    this.pads=pads.map(f=>({s:f*length,offset:-1.48*this.inside(f*length),w:3.15,d:3.42}));
+    this.strips=(this.eight?[.419,.899]:this.drop?[]:[.313,.895]).map(f=>({
+      s:f*length,offset:1.89*this.inside(f*length),w:4.9,d:2.25}));
+    this.obstacles=(this.eight?[.345,.843]:this.drop?[.37,.646]:[.21,.713]).map(f=>({
+      s:f*length,offset:2.88*this.inside(f*length),r:1.39}));
+    if(!this.eight&&!this.drop){
+      this.slider={s:length*.56,r:1.37,moving:true};
+      this.obstacles.push(this.slider);
+    }
+    this.hatches=[];
+    if(this.drop){
+      // Put each opening on a straight, with more than a full bot width of
+      // permanent asphalt beside it. Offsets alternate between racing lines.
+      [[5.45,7.08],[15.8,-2.09],[1.7,-4.07],[-15.8,-1.78]].forEach(([x,z],index)=>{
+        const {s}=this.locate({x:x*scale*this.dir,z:z*scale});
+        const offset=index%2?-1.76:1.76;
+        this.hatches.push({...this.at(s,offset),offset,w:4.88,d:4.35,phase:index*2,open:0,warning:false});
+      });
+    }
+    this.board=this.eight?{x:this.island,z:0,size:.66}:{x:0,z:this.drop?-.03:.21,size:1};
     this.update(0);
   }
-  update(time){
-    this.slider.offset=2.75*Math.sin(time*1.52);
+  inside(s){return this.eight&&s>this.over&&s<this.under?-1:1;}
+  bay(i,n){
+    if(!this.eight)return {x:(i-(n-1)/2)*3.06,z:2.98};
+    const cols=Math.ceil(n/2);
+    return {x:-this.island+(i%cols-(cols-1)/2)*3.27,z:i<cols?-1.65:1.65};
+  }
+  // Road height is independent of a driver's jump. Both ends of every ramp
+  // blend into the flat road with a horizontal tangent.
+  height(s){
+    if(this.eight){
+      const d=Math.abs(this.delta(s-this.over));
+      const u=clamp((16.55-d)/10.4,0,1);
+      return 4.65*u*u*(3-2*u);
+    }
+    const f=s/this.length;
+    if(this.drop){
+      const u=clamp((Math.abs(f-.5)-.09)/.14,0,1);
+      return 1.46*(1-u*u*(3-2*u));
+    }
+    return 1.48*Math.sin(2*Math.PI*f)**2;
+  }
+  connected(a,b){
+    return !this.eight||Math.abs(this.delta(a.road.s-b.road.s))<this.length*.22;
+  }
+  underSpan(b){return this.eight&&!b.out&&Math.abs(this.delta(b.road.s-this.under))<11.6;}
+  phase(h,time){return (time+h.phase)%8;}
+  update(time,game){
+    if(this.slider)this.slider.offset=2.75*Math.sin(time*1.52);
     for(const o of this.obstacles)Object.assign(o,this.at(o.s,o.offset));
+    for(const h of this.hatches){
+      const t=this.phase(h,time),warning=t>=4.45&&t<6;
+      const open=clamp(Math.min(t-6,7.77-t)/.24,0,1);
+      if(game&&game.bots.some(b=>!b.out&&Math.abs(this.delta(h.s-b.road.s))<23)){
+        if(warning&&!h.warning)game.emit('warning',h);
+        if(open&&!h.open)game.emit('hatch',h);
+      }
+      h.warning=warning;h.open=open;
+    }
   }
   // Nearest point on a segment, with a smooth normal even at its ends.
   sample(i,t,offset=0){
     const p=this.pts[i],q=this.pts[i+1];
     const x=p.tx+(q.tx-p.tx)*t,z=p.tz+(q.tz-p.tz)*t,l=len(x,z);
     const tx=x/l,tz=z/l,nx=tz*this.dir,nz=-tx*this.dir;
-    return {x:p.x+t*p.vx+offset*nx,z:p.z+t*p.vz+offset*nz,tx,tz,nx,nz,s:p.s+t*p.size,i};
+    const s=p.s+t*p.size;
+    return {x:p.x+t*p.vx+offset*nx,z:p.z+t*p.vz+offset*nz,tx,tz,nx,nz,s,i,
+      base:this.height(s),grade:(this.height(s+.03)-this.height(s-.03))/.06};
   }
   at(s,offset=0){
     s=(s%this.length+this.length)%this.length;
@@ -288,11 +400,26 @@ class Circuit {
   }
   locate(b){
     let best=Infinity,segment=0,u=0;
-    for(let i=0;i<this.pts.length-1;i++){
-      const p=this.pts[i],x=b.x-p.x,z=b.z-p.z;
+    const n=this.pts.length-1;
+    // A bot advances less than one metre per tick. Only consider the current
+    // stretch of road when the nearest point could belong to the other deck.
+    const local=this.eight&&b.road,first=local?b.road.i-24:0,end=local?first+49:n;
+    for(let k=first;k<end;k++){
+      const i=(k+n)%n,p=this.pts[i],x=b.x-p.x,z=b.z-p.z;
       const t=clamp((x*p.vx+z*p.vz)/(p.size*p.size),0,1);
       const d=(x-t*p.vx)**2+(z-t*p.vz)**2;
       if(d<best){best=d;segment=i;u=t;}
+    }
+    // Solve for the cross-section with the same interpolated normal used by
+    // at(). Projecting onto the polygon alone causes little jumps in lap
+    // distance as an outside tyre moves from one short segment to the next.
+    for(let step=-1;step<=1;step++){
+      const i=(segment+step+n)%n,a=this.pts[i],c=this.pts[i+1];
+      const start=(b.x-a.x)*a.tx+(b.z-a.z)*a.tz;
+      const end=(b.x-c.x)*c.tx+(b.z-c.z)*c.tz;
+      if(start>=0&&end<=0&&start>end){
+        segment=i;u=start/(start-end);break;
+      }
     }
     const p=this.sample(segment,u);
     p.offset=(b.x-p.x)*p.nx+(b.z-p.z)*p.nz;
@@ -306,10 +433,11 @@ class Circuit {
     const row=Math.floor(slot/across),cols=row?n-across:across;
     const start=-2.05-row*3.42,offset=(slot%across-(cols-1)/2)*2.95;
     const p=this.at(start,offset);
-    Object.assign(b,{x:p.x,z:p.z,dx:p.tx,dz:p.tz,angle:Math.atan2(p.tx,p.tz),
+    Object.assign(b,{x:p.x,z:p.z,base:p.base,dx:p.tx,dz:p.tz,angle:Math.atan2(p.tx,p.tz),
       road:{...p,offset},distance:start,lapStart:null,finish:null,bestLap:null,place:1,
       turbo:0,draft:0,slow:0,wrong:0,bumper:0,padLock:0,launch:null});
     b.stats.pads=0;
+    if(this.drop)b.stats.falls=0;
   }
   rail(b){
     const p=this.locate(b),edge=this.width-b.r;
@@ -331,7 +459,7 @@ class Circuit {
     for(const k of ['turbo','slow','padLock','bumper'])b[k]=Math.max(0,b[k]-dt);
     for(const o of this.obstacles){
       const d=dist(o,b),over=o.r+b.r-d;
-      if(b.y>1||over<=0)continue;
+      if(b.y>1||over<=0||Math.abs(this.delta(b.road.s-o.s))>9)continue;
       const nx=d?(b.x-o.x)/d:o.nx,nz=d?(b.z-o.z)/d:o.nz;
       b.x+=over*nx;b.z+=over*nz;
       const impact=-b.vx*nx-b.vz*nz;
@@ -346,7 +474,18 @@ class Circuit {
     }
     const p=this.rail(b),ds=this.delta(p.s-b.road.s);
     const prev=b.distance;
-    b.distance+=ds;b.road=p;
+    b.distance+=ds;b.road=p;b.base=p.base;
+    if(this.eight&&Math.abs(this.delta(p.s-this.under))<6.7&&b.y>2.18){
+      b.y=2.18;b.vy=Math.min(0,b.vy);
+    }
+    for(const h of this.hatches){
+      if(b.inv||b.y>.34||h.open<.47||Math.abs(p.s-h.s)>=h.d*h.open/2||Math.abs(p.offset-h.offset)>=h.w/2)continue;
+      game.exit('fall',b,'DROP!');
+      b.stats.falls++;b.out=.95;b.fall=h;
+      b.vx=b.vz=b.vy=b.dash=b.turbo=b.draft=b.anchor=b.shield=b.secondPulse=b.toss=b.second=b.stun=b.swing=0;
+      b.landBonus=b.airJump=b.jumping=false;
+      return;
+    }
     b.wrong=clamp(b.wrong+(ds<-.025?dt:-dt*2),0,1);
     const on=tile=>Math.abs(p.s-tile.s)<tile.d/2&&Math.abs(p.offset-tile.offset)<tile.w/2;
     if(b.y<.33&&this.strips.some(on)){
@@ -369,15 +508,23 @@ class Circuit {
       b.score++;
       b.bestLap=Math.min(b.bestLap??Infinity,when-b.lapStart);
       if(b.score===this.laps){
-        b.finish=when;b.launch={x:b.x,z:b.z};b.out=Infinity;
+        b.finish=when;b.launch={x:b.x,z:b.z,y:b.base+b.y};b.out=Infinity;
         b.vx=b.vz=b.dash=b.shield=b.anchor=b.turbo=0;
         game.emit('score',b,'FINISH!');
       }else game.emit('score',b,b.score===this.laps-1?'FINAL LAP':'LAP '+(b.score+1));
     }
     b.lapStart=when;
   }
+  recover(b){
+    // Restore the same progress in the safe half of this lane, never ahead
+    // of the point where the robot fell.
+    const offset=-Math.sign(b.fall.offset)*2.03;
+    const p=this.at(b.road.s,offset);
+    Object.assign(b,{x:p.x,z:p.z,base:p.base,road:{...p,offset},dx:p.tx,dz:p.tz,
+      angle:Math.atan2(p.tx,p.tz),out:0,fall:null,inv:1.05,y:.51,mind:0,ai:{}});
+  }
   updateRace(game,dt){
-    for(const b of game.bots)if(!b.finish)this.drive(game,b,dt);
+    for(const b of game.bots)if(!b.out)this.drive(game,b,dt);
     const order=game.bots.slice().sort((a,b)=>a.finish||b.finish?
       (a.finish??Infinity)-(b.finish??Infinity):b.distance-a.distance);
     for(const [i,b] of order.entries()){
@@ -385,13 +532,13 @@ class Circuit {
       if(b.finish){
         // Retire finishers into their own infield bays, out of live traffic.
         const u=clamp((game.time-b.finish)/.68,0,1),t=u*u*(3-2*u);
-        b.x=b.launch.x*(1-t)+(i-(order.length-1)/2)*3.06*t;
-        b.z=b.launch.z*(1-t)+2.98*t;
-        b.y=2.8*Math.sin(Math.PI*u);b.angle=(1-t)*this.dir*Math.PI/2;
+        const bay=this.bay(i,order.length);
+        b.x=b.launch.x*(1-t)+bay.x*t;b.z=b.launch.z*(1-t)+bay.z*t;
+        b.base=0;b.y=b.launch.y*(1-t)+2.8*Math.sin(Math.PI*u);b.angle=(1-t)*this.dir*Math.PI/2;
         b.dx=Math.sin(b.angle);b.dz=Math.cos(b.angle);
         continue;
       }
-      const towing=order.some(a=>a!==b&&!a.finish&&a.distance-b.distance>1.5&&a.distance-b.distance<7.5&&
+      const towing=order.some(a=>a!==b&&!a.out&&a.distance-b.distance>1.5&&a.distance-b.distance<7.5&&
         Math.abs(b.road.offset-a.road.offset)<1.62&&a.vx*a.road.tx+a.vz*a.road.tz>5);
       b.draft=clamp(b.draft+dt*(towing?3.6:-1.7),0,1);
     }
@@ -404,9 +551,10 @@ class Circuit {
   driver(game,b){
     const p=b.road;
     const near=o=>this.delta(o.s-p.s);
-    let lane=1.35;
+    let lane=1.35*this.inside(p.s);
     for(const pad of this.pads)if(near(pad)>-1&&near(pad)<11)lane=pad.offset;
-    for(const strip of this.strips)if(near(strip)>-1.7&&near(strip)<9)lane=-1.45;
+    for(const strip of this.strips)if(near(strip)>-1.7&&near(strip)<9)lane=-1.45*Math.sign(strip.offset);
+    for(const h of this.hatches)if(near(h)>-3&&near(h)<11&&(h.warning||h.open||this.phase(h,game.time)>4.3))lane=-Math.sign(h.offset)*2.34;
     for(const o of this.obstacles){
       const gap=near(o);
       if(gap< -1.4||gap>10)continue;
@@ -415,8 +563,9 @@ class Circuit {
     }
     const aim=this.at(p.s+4.6,lane+b.bias);
     const x=aim.x-b.x,z=aim.z-b.z,d=len(x,z)||1;
-    const opponent=game.bots.find(o=>o!==b&&!o.out&&dist(b,o)<(b.tool===2?5.9:3.74));
-    const danger=this.obstacles.some(o=>near(o)>0&&near(o)<4&&Math.abs(o.offset-p.offset)<2.3);
+    const opponent=game.bots.find(o=>o!==b&&!o.out&&this.connected(b,o)&&dist(b,o)<(b.tool===2?5.9:3.74));
+    const danger=this.obstacles.some(o=>near(o)>0&&near(o)<4&&Math.abs(o.offset-p.offset)<2.3)||
+      this.hatches.some(h=>h.open&&near(h)>0&&near(h)<3.9&&Math.abs(h.offset-p.offset)<2.6);
     const straight=p.tx*aim.tx+p.tz*aim.tz>.94;
     return {x:x/d*.83,z:z/d*.83,tool:!!opponent&&game.random()<.31,
       boost:straight&&!danger&&game.random()<.52,
@@ -439,8 +588,8 @@ class Game {
     // Keep the artwork in a common coordinate system. Scale the world once,
     // at launch, so joining or unplugging a controller never moves the walls.
     const scale=mode===RACE?1.68:[0,0,1,1.1,1.2,1.29,1.36][builds.length];
-    this.track=mode===RACE?new Circuit(scale,!!race.reverse,race.laps===5?5:3):null;
-    this.field={scale,x:(this.track?19.4:X)*scale,z:Z*scale};
+    this.track=mode===RACE?new Circuit(scale,!!race.reverse,race.laps===5?5:3,race.course):null;
+    this.field={scale,x:(this.track?19.07:X)*scale,z:(this.track?10.26:Z)*scale};
     this.arena=mode===DERBY?Number(arena):0;
     this.bridge=this.arena===2?new Overpass(scale):null;
     this.doors=this.arena===1?[-1,1].map(s=>({
@@ -629,7 +778,7 @@ class Game {
   shove(b,a,dx,dz,power,up=0,source='tool',damage=18){
     const followUp=this.track&&a.i===b.hit&&(source==='sling'||source==='second'||source==='echo');
     if(b.inv>0||b.out>0||a.out>0||b.hitLock>0&&!followUp)return;
-    if(this.bridge&&!this.bridge.connected(a,b))return;
+    if(this.bridge&&!this.bridge.connected(a,b)||this.track&&!this.track.connected(a,b))return;
     if(this.side(b.i)===this.side(a.i))return;
     if(b.anchor>0||b.shield>0){
       b.stats.blocks++;
@@ -699,6 +848,7 @@ class Game {
       // and reject every target separated by the deck or a ramp foundation.
       if(t===b||t.out>0||Math.abs(b.y-t.y)>1.65)continue;
       if(this.bridge&&!this.bridge.connected(b,t))continue;
+      if(this.track&&!this.track.connected(b,t))continue;
       if(t.owner&&(t!==this.ball||this.side(t.owner.i)===this.side(b.i)||kind===4))continue;
       if(follow&&kind===5&&!b.pulled.has(t))continue;
       const d=dist(t,b)||.001,ux=(t.x-b.x)/d,uz=(t.z-b.z)/d;
@@ -755,7 +905,8 @@ class Game {
       if(this.survival&&!b.fall)return;
       b.out-=dt;
       if(b.out<=0){
-        if(b.fall){
+        if(b.fall&&this.track)this.track.recover(b);
+        else if(b.fall){
           b.z=(b.z<0?-1:1)*(b.fall.d+b.r+.4);
           b.out=0;b.fall=null;b.y=0;b.inv=.75;
         }else this.spawn(b,true);
@@ -915,7 +1066,7 @@ class Game {
     if(a.out>0||b.out>0||b.owner||Math.abs(a.y-b.y)>1.4)return;
     const d=dist(a,b),over=a.r+b.r-d;
     if(over<=0)return;
-    if(this.bridge&&!this.bridge.connected(a,b))return;
+    if(this.bridge&&!this.bridge.connected(a,b)||this.track&&!this.track.connected(a,b))return;
     const dx=d?(b.x-a.x)/d:1,dz=d?(b.z-a.z)/d:0;
     const hit=(a.vx-b.vx)*dx+(a.vz-b.vz)*dz;
     const ball=b===this.ball;
@@ -1212,7 +1363,7 @@ class Game {
     }
     this.time+=dt;
     this.left=Math.max(0,this.limit-this.time);
-    if(this.track)this.track.update(this.time);
+    if(this.track)this.track.update(this.time,this);
     const count=this.bots.length,first=Math.floor(this.time*60)%count;
     // Give every driver the chance to defend before any attacks on this tick.
     for(let j=0;j<count;j++){
@@ -1274,6 +1425,6 @@ class Game {
     return awards;
   }
 }
-return {Game,CPU,STEP,X,Z,GOAL,TRAIN,DERBY,RACE,MAX_HP,derbyDamage,derbyArenas,DEPOT_RADIUS,trainValue,pilots,slots,parts,modes,duelHints,fresh,valid,vaults,teamColors,gates,clamp,toolCooldown,gadgetCooldown};
+return {Game,CPU,STEP,X,Z,GOAL,TRAIN,DERBY,RACE,courses,MAX_HP,derbyDamage,derbyArenas,DEPOT_RADIUS,trainValue,pilots,slots,parts,modes,duelHints,fresh,valid,vaults,teamColors,gates,clamp,toolCooldown,gadgetCooldown};
 })();
 if(typeof module!=='undefined')module.exports=Bash;
