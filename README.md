@@ -1,14 +1,18 @@
 # Bot Bash
 
+[**Play Bot Bash in your browser**](https://mattdrum.github.io/bot-bash/) · [1v1](https://mattdrum.github.io/bot-bash/#1v1) · [Free-for-all](https://mattdrum.github.io/bot-bash/#free-for-all) · [Treasure Train](https://mattdrum.github.io/bot-bash/#treasure-train) · [Demolition Derby](https://mattdrum.github.io/bot-bash/#derby) · [Overpass](https://mattdrum.github.io/bot-bash/#overpass)
+
 A shared-screen 3D party game for one to six people. Choose two to six robots for any event. Empty seats stay open until someone joins or you choose to add CPUs. Everything runs locally, including the 3D models, fonts and sound effects.
 
 ## Start a game
 
-1. Download the [portable ZIP from Releases](https://github.com/mattdrum/bot-bash/releases/latest) and extract it, or clone this repository. On Windows, double-click **Start Bot Bash.cmd**. You can also open **index.html** in a recent desktop Chrome or Edge browser with WebGL enabled. In the portable ZIP, it’s inside the **Bot Bash** folder. Keep the files together.
+1. Open the [workshop](https://mattdrum.github.io/bot-bash/) in a recent desktop Chrome or Edge browser with WebGL enabled. All players share the same computer and screen. No installation or GitHub account is needed.
 2. Choose **1v1**, **3**, **4**, **5** or **6** at the top. Every seat starts open. Press **A** or **Start (+)** on each pad, or click **Join pads** to seat the controllers the browser detects. Joining and leaving keep the workshop size fixed. To change it, click a number or press **Y** on the first seated pad or keyboard.
 3. Build at the same time. Press **up/down** to choose a row and **left/right** to switch parts. The lightning nut marks the one part with a special bonus. Press **X** to move it to your selected part. Everyone can use every part.
 4. Pick the event with **LB/RB**. In four- or six-player Bot Ball, press **LT** or **T** to switch between teams and free-for-all. Check the event tile for the active format. Any joined player can press **Start** to play. There is a three-second countdown.
 5. At the results, choose **Rematch**, **Next event** or **Workshop**. Use the D-pad and A on a controller, or the arrow keys and Enter.
+
+**Offline play** — Extract the [portable ZIP](https://github.com/mattdrum/bot-bash/releases/latest) or clone this repository. Double-click **Start Bot Bash.cmd** on Windows, or open **index.html** in your browser. In the ZIP, it’s inside the **Bot Bash** folder. Keep the files together.
 
 **Four controllers** — Select **4**, press **A** on each pad and then press **Start**. If any seat still says Open, the workshop waits. You can change the size with Y, add another player or explicitly fill the open seats with CPUs.
 
