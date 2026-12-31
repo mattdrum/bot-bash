@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Bot Bash • Local multiplayer</title>
+<link rel="stylesheet" href="style.css">
+<link rel="icon" href="bot.svg">
+</head>
+<body>
+<main id="workshop">
+  <header>
+    <div class="brand"><img src="bot.svg" alt="">BOT<span>BASH</span></div>
+    <h1>Workshop</h1>
+    <div class="spacer"></div>
+    <div id="formats" role="group" aria-label="Match format">
+      <button data-seats="2" aria-pressed="false">1v1</button>
+      <button data-seats="3" aria-label="3 bots" aria-pressed="false">3</button>
+      <button data-seats="4" aria-label="4 bots" aria-pressed="true">4</button>
+      <button data-seats="5" aria-label="5 bots" aria-pressed="false">5</button>
+      <button data-seats="6" aria-label="6 bots" aria-pressed="false">6</button>
+      <span class="key" title="Y changes the number of bots">Y</span>
+    </div>
+    <button id="how"><span class="key">?</span> Controls</button>
+    <button class="icon sound" aria-label="Toggle sound"></button>
+    <button class="icon full" aria-label="Full screen"></button>
+  </header>
+  <section class="garage" aria-label="Robot workshop"></section>
+  <div id="matchPicker">
+    <div class="sectionTitle"><h2>Choose event</h2><span class="line"></span><button id="arenaName" disabled></button></div>
+    <div class="events"></div>
+    <div class="objective"><span id="brief"></span><button id="teams" hidden></button></div>
+  </div>
+  <footer>
+    <div id="join"></div>
+    <button id="joinPads" type="button">Check pads (0)</button>
+    <button id="keyboard" type="button" aria-pressed="false"><span class="key">K</span> <span>Join keyboard</span></button>
+    <button id="cpu" hidden><span class="key">C</span> <span>Fill CPUs</span></button>
+    <button id="share" hidden aria-pressed="false"><span class="key">2</span> <span>Share keyboard</span></button>
+    <div class="tips"><span><b>← →</b> Parts</span><span><b>X</b> Golden bolt</span><span><b>Q E</b> Event</span></div>
+  </footer>
+</main>
+<section id="match" hidden>
+  <div id="ticker"></div>
+  <div id="stage">
+    <canvas id="world"></canvas>
+    <canvas id="fx"></canvas>
+    <div id="banner" hidden></div>
+  </div>
+  <div id="playBar"><div id="liveControls"></div><div id="rule"></div><button id="pause"><span class="key">Ⅱ</span> Pause</button></div>
+</section>
+<div class="cover" id="cover" hidden>
+  <section role="dialog" aria-modal="true" aria-labelledby="dialogTitle" id="dialog">
+    <div class="eyebrow"></div>
+    <h2 id="dialogTitle"></h2>
+    <div id="panel"></div>
+    <div id="choices"></div>
+  </section>
+</div>
+<div role="status" id="notice" hidden></div>
+<noscript>Enable JavaScript in your browser to play Bot Bash.</noscript>
+<script src="vendor/three.min.js"></script>
+<script src="rules.js"></script>
+<script src="models.js"></script>
+<script src="wrecks.js"></script>
+<script src="arena.js"></script>
+<script src="audio.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
